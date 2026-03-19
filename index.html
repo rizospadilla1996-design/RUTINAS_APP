@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rutinas Inteligentes Soft</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
+  </style>
+</head>
+
+<body class="bg-gradient-to-br from-orange-50 via-rose-50 to-amber-50 text-gray-800 min-h-screen p-4">
+
+<div class="max-w-md mx-auto">
+  <h1 class="text-3xl font-bold mb-4 text-center text-amber-700">✨ Rutinas Inteligentes</h1>
+
+  <div class="bg-white/90 backdrop-blur p-5 rounded-3xl shadow-xl mb-6 border border-amber-100">
+    <input
+      id="routineName"
+      class="bg-amber-50 p-3 w-full rounded-xl mb-3 border border-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-300"
+      placeholder="Nombre de la rutina"
+    />
+
+    <select
+      id="bodyPart"
+      class="bg-amber-50 p-3 w-full rounded-xl mb-3 border border-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-300"
+    >
+      <option value="TREN SUPERIOR">TREN SUPERIOR</option>
+      <option value="TREN INFERIOR">TREN INFERIOR</option>
+      <option value="FULL BODY">FULL BODY</option>
+    </select>
+
+    <!-- Slider número de ejercicios -->
+    <div class="mb-4">
+      <label class="block text-sm mb-1 text-amber-700 font-semibold">
+        Número de ejercicios: <span id="exerciseCountLabel" class="font-bold">10</span>
+      </label>
+      <input
+        id="exerciseCount"
+        type="range"
+        min="8"
+        max="12"
+        value="10"
+        class="w-full accent-amber-500"
+        oninput="document.getElementById('exerciseCountLabel').textContent = this.value"
+      />
+    </div>
+
+    <p class="text-sm mb-2 text-amber-700 font-semibold">Material disponible:</p>
+
+    <div class="grid grid-cols-2 gap-2 mb-3 text-sm text-gray-700">
+      <label><input type="checkbox" value="Mancuernas"> Mancuernas</label>
+      <label><input type="checkbox" value="Barras"> Barras y discos</label>
+      <label><input type="checkbox" value="Poleas"> Poleas</label>
+      <label><input type="checkbox" value="Gomas"> Gomas</label>
+    </div>
+
+    <button
+      onclick="createRoutine()"
+      class="bg-amber-500 text-white w-full py-3 rounded-xl font-bold shadow-md hover:bg-amber-600 transition"
+    >
+      Generar rutina
+    </button>
+  </div>
+
+  <div id="routineList" class="space-y-4"></div>
+</div>
+
+<script>
+/* ---------------------------------------------------------
+   BASE DE DATOS DE EJERCICIOS (AMPLIADA, SIN BANCOS INCLINADOS)
+--------------------------------------------------------- */
+
+const exerciseDB = {
+  "TREN SUPERIOR": {
+    pecho: [
+      {name:"Press banca con barra", material:["Barras"], desc:"Empuje horizontal clásico sobre banco plano."},
+      {name:"Press banca con mancuernas", material:["Mancuernas"], desc:"Empuje con mancuernas sobre banco plano."},
+      {name:"Press declinado con barra", material:["Barras"], desc:"Variante en banco declinado para parte inferior del pecho."},
+      {name:"Press declinado con mancuernas", material:["Mancuernas"], desc:"Versión declinada con mancuernas."},
+      {name:"Aperturas con mancuernas en banco plano", material:["Mancuernas"], desc:"Apertura amplia para estirar el pecho."},
+      {name:"Aperturas con gomas", material:["Gomas"], desc:"Simula aperturas de pecho con banda elástica."},
+      {name:"Press de pecho en polea", material:["Poleas"], desc:"Empuje horizontal con poleas para tensión constante."}
+    ],
+    espalda: [
+      {name:"Remo con barra", material:["Barras"], desc:"Remo inclinado para espalda media."},
+      {name:"Remo con mancuerna a una mano", material:["Mancuernas"], desc:"Remo unilateral apoyado en banco plano."},
+      {name:"Remo en polea baja", material:["Poleas"], desc:"Remo sentado con agarre neutro."},
+      {name:"Jalón al pecho en polea", material:["Poleas"], desc:"Tracción vertical para dorsales."},
+      {name:"Remo con gomas de pie", material:["Gomas"], desc:"Remo con banda anclada al frente."},
+      {name:"Remo con gomas sentado", material:["Gomas"], desc:"Simula remo en polea baja con banda."},
+      {name:"Pullover con mancuerna en banco plano", material:["Mancuernas"], desc:"Trabajo de dorsales y pecho."},
+      {name:"Pullover con gomas", material:["Gomas"], desc:"Versión con banda anclada arriba."}
+    ],
+    hombro: [
+      {name:"Press militar con barra", material:["Barras"], desc:"Empuje vertical por encima de la cabeza."},
+      {name:"Press militar con mancuernas", material:["Mancuernas"], desc:"Versión sentado o de pie con mancuernas."},
+      {name:"Press Arnold en banco plano", material:["Mancuernas"], desc:"Press de hombro con rotación, sentado en banco plano."},
+      {name:"Elevaciones laterales con mancuernas", material:["Mancuernas"], desc:"Trabajo del deltoides lateral."},
+      {name:"Elevaciones laterales con gomas", material:["Gomas"], desc:"Mismo gesto con banda elástica."},
+      {name:"Elevaciones frontales con mancuernas", material:["Mancuernas"], desc:"Trabajo del deltoides anterior."},
+      {name:"Pájaros con mancuernas", material:["Mancuernas"], desc:"Trabajo del deltoides posterior."},
+      {name:"Face pull con polea", material:["Poleas"], desc:"Tira la cuerda hacia la cara para hombro posterior."},
+      {name:"Face pull con gomas", material:["Gomas"], desc:"Versión con banda anclada a la altura del rostro."}
+    ],
+    biceps: [
+      {name:"Curl con barra de pie", material:["Barras"], desc:"Curl clásico de bíceps."},
+      {name:"Curl con mancuernas alterno", material:["Mancuernas"], desc:"Curl alterno de pie."},
+      {name:"Curl martillo con mancuernas", material:["Mancuernas"], desc:"Agarre neutro para braquial y antebrazo."},
+      {name:"Curl concentrado con mancuerna", material:["Mancuernas"], desc:"Curl sentado apoyando el codo en el muslo."},
+      {name:"Curl con gomas", material:["Gomas"], desc:"Curl de pie pisando la banda."},
+      {name:"Curl en polea baja", material:["Poleas"], desc:"Curl con tensión constante."}
+    ],
+    triceps: [
+      {name:"Extensión de tríceps en polea (pushdown)", material:["Poleas"], desc:"Empuje hacia abajo con barra o cuerda."},
+      {name:"Extensión de tríceps con gomas", material:["Gomas"], desc:"Simula pushdown con banda."},
+      {name:"Extensión de tríceps por encima de la cabeza con mancuerna", material:["Mancuernas"], desc:"Trabajo de cabeza larga del tríceps."},
+      {name:"Extensión de tríceps a una mano", material:["Mancuernas"], desc:"Versión unilateral por encima de la cabeza."},
+      {name:"Press cerrado con barra", material:["Barras"], desc:"Press banca con agarre estrecho para tríceps."},
+      {name:"Press francés con barra", material:["Barras"], desc:"Extensión de tríceps tumbado en banco plano."},
+      {name:"Patada de tríceps con mancuerna", material:["Mancuernas"], desc:"Extensión de codo hacia atrás."}
+    ]
+  },
+
+  "TREN INFERIOR": {
+    cuadriceps: [
+      {name:"Sentadilla trasera con barra", material:["Barras"], desc:"Sentadilla clásica con barra en la espalda."},
+      {name:"Sentadilla frontal con barra", material:["Barras"], desc:"Barra al frente para mayor énfasis en cuádriceps."},
+      {name:"Sentadilla goblet con mancuerna", material:["Mancuernas"], desc:"Sujeta la mancuerna al pecho."},
+      {name:"Sentadilla goblet con mancuernas dobles", material:["Mancuernas"], desc:"Una mancuerna en cada mano a los lados."},
+      {name:"Zancadas con mancuernas", material:["Mancuernas"], desc:"Paso largo alternando piernas."},
+      {name:"Zancadas caminando con mancuernas", material:["Mancuernas"], desc:"Versión en desplazamiento."},
+      {name:"Sentadilla con gomas", material:["Gomas"], desc:"Banda sobre rodillas para activar cuádriceps y glúteos."}
+    ],
+    gluteos: [
+      {name:"Hip thrust con barra", material:["Barras"], desc:"Empuje de cadera para glúteos."},
+      {name:"Puente de glúteo con peso", material:["Mancuernas"], desc:"Mancuerna sobre la cadera."},
+      {name:"Puente de glúteo con gomas", material:["Gomas"], desc:"Banda sobre rodillas para mayor activación."},
+      {name:"Zancada búlgara con mancuernas", material:["Mancuernas"], desc:"Pie trasero elevado en banco plano."},
+      {name:"Step-up al banco con mancuernas", material:["Mancuernas"], desc:"Subida al banco para glúteos y cuádriceps."}
+    ],
+    femorales: [
+      {name:"Peso muerto rumano con barra", material:["Barras"], desc:"Trabajo de femorales y glúteos."},
+      {name:"Peso muerto rumano con mancuernas", material:["Mancuernas"], desc:"Versión con mancuernas."},
+      {name:"Peso muerto a piernas rígidas con barra", material:["Barras"], desc:"Mayor estiramiento de femorales."},
+      {name:"Curl femoral con gomas tumbado", material:["Gomas"], desc:"Flexión de rodilla tumbado boca abajo."},
+      {name:"Curl femoral con gomas de pie", material:["Gomas"], desc:"Flexión de rodilla de pie."}
+    ],
+    gemelos: [
+      {name:"Elevación de gemelos de pie", material:[], desc:"Sube y baja talones para trabajar gemelos."},
+      {name:"Elevación de gemelos con mancuernas", material:["Mancuernas"], desc:"Sostén peso en las manos."},
+      {name:"Elevación de gemelos a una pierna", material:[], desc:"Versión unilateral para mayor intensidad."}
+    ]
+  },
+
+  "FULL BODY": {
+    global: [
+      {name:"Thrusters con mancuernas", material:["Mancuernas"], desc:"Sentadilla + press con mancuernas."},
+      {name:"Sentadilla con press de hombro", material:["Mancuernas"], desc:"Sentadilla seguida de press por encima de la cabeza."},
+      {name:"Peso muerto + remo con mancuernas", material:["Mancuernas"], desc:"Peso muerto seguido de remo."},
+      {name:"Burpees suaves", material:[], desc:"Versión controlada de burpees."},
+      {name:"Remo con gomas", material:["Gomas"], desc:"Trabajo completo de espalda."},
+      {name:"Sentadilla con gomas", material:["Gomas"], desc:"Activación total de tren inferior."},
+      {name:"Press con mancuernas en banco plano", material:["Mancuernas"], desc:"Trabajo de torso completo."},
+      {name:"Peso muerto rumano con mancuernas + curl", material:["Mancuernas"], desc:"Cadena posterior y bíceps en un mismo gesto."}
+    ]
+  }
+};
+
+/* ---------------------------------------------------------
+   CALENTAMIENTO Y ESTIRAMIENTOS
+--------------------------------------------------------- */
+const warmup = [
+  "Movilidad articular suave 3 min",
+  "Activación con gomas 2 min",
+  "Respiración diafragmática 1 min"
+];
+
+const cooldown = [
+  "Estiramiento de pecho 30s",
+  "Estiramiento de espalda 30s",
+  "Estiramiento de piernas 30s",
+  "Respiración profunda 1 min"
+];
+
+/* ---------------------------------------------------------
+   LOCAL STORAGE Y UTILIDADES
+--------------------------------------------------------- */
+let routines = JSON.parse(localStorage.getItem('routines')) || [];
+function save() { localStorage.setItem('routines', JSON.stringify(routines)); }
+function randomItem(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+/* ---------------------------------------------------------
+   GENERAR EJERCICIOS EQUILIBRADOS SIN REPETICIONES
+--------------------------------------------------------- */
+function generateBalancedExercises(zone, materials, count) {
+  const groups = exerciseDB[zone];
+  const groupNames = Object.keys(groups);
+  const used = new Set();
+  const selected = [];
+
+  // Bucle tipo "ronda" por grupos musculares
+  while (selected.length < count) {
+    let progressed = false;
+
+    for (const groupName of groupNames) {
+      if (selected.length >= count) break;
+
+      const group = groups[groupName];
+      const candidates = group.filter(e =>
+        !used.has(e.name) &&
+        (
+          materials.length === 0 ||
+          e.material.some(m => materials.includes(m)) ||
+          e.material.length === 0
+        )
+      );
+
+      if (candidates.length > 0) {
+        const ex = randomItem(candidates);
+        used.add(ex.name);
+        selected.push(ex);
+        progressed = true;
+      }
+    }
+
+    // Si en una vuelta completa no se ha podido añadir nada, salimos
+    if (!progressed) break;
+  }
+
+  return selected.map(ex => ({
+    ...ex,
+    sets: randomItem([3,4]),
+    reps: randomItem(["8-10","10-12","12-15"]),
+    rpe: randomItem([7,8])
+  }));
+}
+
+/* ---------------------------------------------------------
+   REGENERAR EJERCICIO SIN REPETIR EN LA RUTINA
+--------------------------------------------------------- */
+function regenerateExercise(routineId, index) {
+  const routine = routines.find(r => r.id === routineId);
+  const zone = routine.bodyPart;
+  const materials = routine.materials;
+
+  const groups = exerciseDB[zone];
+  const all = Object.values(groups).flat();
+
+  const usedNames = routine.exercises
+    .map((e, i) => i === index ? null : e.name)
+    .filter(Boolean);
+
+  let candidates = all.filter(e =>
+    !usedNames.includes(e.name) &&
+    (
+      materials.length === 0 ||
+      e.material.some(m => materials.includes(m)) ||
+      e.material.length === 0
+    )
+  );
+
+  if (candidates.length === 0) {
+    candidates = all.filter(e =>
+      materials.length === 0 ||
+      e.material.some(m => materials.includes(m)) ||
+      e.material.length === 0
+    );
+  }
+
+  if (candidates.length === 0) return;
+
+  const newEx = randomItem(candidates);
+
+  routine.exercises[index] = {
+    ...newEx,
+    sets: randomItem([3,4]),
+    reps: randomItem(["8-10","10-12","12-15"]),
+    rpe: randomItem([7,8])
+  };
+
+  save();
+  render();
+}
+
+/* ---------------------------------------------------------
+   CREAR RUTINA
+--------------------------------------------------------- */
+function createRoutine() {
+  const name = document.getElementById('routineName').value || "Rutina";
+  const zone = document.getElementById('bodyPart').value;
+  const materials = Array.from(document.querySelectorAll('input[type=checkbox]:checked')).map(cb => cb.value);
+  const count = parseInt(document.getElementById('exerciseCount').value, 10);
+
+  const exercises = generateBalancedExercises(zone, materials, count);
+
+  const routine = {
+    id: Date.now(),
+    name,
+    bodyPart: zone,
+    materials,
+    warmup,
+    exercises,
+    cooldown
+  };
+
+  routines.unshift(routine);
+  save();
+  render();
+}
+
+/* ---------------------------------------------------------
+   BORRAR Y RENOMBRAR
+--------------------------------------------------------- */
+function deleteRoutine(id) {
+  routines = routines.filter(r => r.id !== id);
+  save();
+  render();
+}
+
+function renameRoutine(id) {
+  const newName = prompt("Nuevo nombre:");
+  const r = routines.find(r => r.id === id);
+  if (r && newName) {
+    r.name = newName;
+    save();
+    render();
+  }
+}
+
+/* ---------------------------------------------------------
+   RENDER
+--------------------------------------------------------- */
+function render() {
+  const container = document.getElementById('routineList');
+  container.innerHTML = '';
+
+  routines.forEach(r => {
+    const div = document.createElement('div');
+    div.className = 'bg-white/90 backdrop-blur p-5 rounded-3xl shadow-lg border border-rose-100';
+
+    div.innerHTML = `
+      <div class="flex justify-between items-center mb-2">
+        <h2 class="text-lg font-bold text-amber-700">${r.name}</h2>
+        <button onclick="deleteRoutine(${r.id})" class="text-rose-500 font-bold">✕</button>
+      </div>
+
+      <p class="text-sm text-gray-500 mb-3">${r.bodyPart}</p>
+
+      <h3 class="font-bold text-rose-500 mb-2">🌼 Calentamiento</h3>
+      <ul class="text-sm mb-3 text-gray-700">
+        ${r.warmup.map(w => `<li>• ${w}</li>`).join('')}
+      </ul>
+
+      <h3 class="font-bold text-amber-600 mb-2">🏋️ Ejercicios</h3>
+      <div class="space-y-3">
+        ${r.exercises.map((e,i) => `
+          <div class="bg-amber-50/70 p-3 rounded-xl border border-amber-100">
+            <div class="flex justify-between items-center">
+              <span class="font-semibold text-gray-800">${e.name}</span>
+              <button
+                onclick="regenerateExercise(${r.id}, ${i})"
+                class="text-xs bg-amber-500 text-white px-2 py-1 rounded shadow-sm hover:bg-amber-600"
+              >
+                ↻
+              </button>
+            </div>
+            <div class="text-sm text-gray-600">${e.sets} series • ${e.reps} reps • RPE ${e.rpe}</div>
+            <div class="text-xs text-gray-400 mt-1">${e.desc}</div>
+          </div>
+        `).join('')}
+      </div>
+
+      <h3 class="font-bold text-emerald-600 mt-4 mb-2">🧘 Vuelta a la calma</h3>
+      <ul class="text-sm text-gray-700">
+        ${r.cooldown.map(c => `<li>• ${c}</li>`).join('')}
+      </ul>
+
+      <div class="flex gap-2 mt-3">
+        <button
+          onclick="renameRoutine(${r.id})"
+          class="bg-rose-400 text-white flex-1 py-2 rounded-xl shadow hover:bg-rose-500"
+        >
+          Renombrar
+        </button>
+      </div>
+    `;
+
+    container.appendChild(div);
+  });
+}
+
+render();
+</script>
+
+</body>
+</html>
